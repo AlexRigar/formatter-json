@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JSON Formatter — Formatear y Minificar</title>
+<style>
+/* ============================================================
+   PALETA DE COLORES
+   Cambia estos valores para personalizar toda la app.
+   ============================================================ */
+:root {
+  /* Fondos */
+  --color-bg:            #0f1420;  /* fondo general de la página */
+  --color-surface:       #171e2e;  /* paneles / tarjetas */
+  --color-surface-2:     #1f2839;  /* áreas de texto y salida */
+  --color-border:        #2b3750;  /* bordes y separadores */
+
+  /* Texto */
+  --color-text:          #e6ebf4;  /* texto principal */
+  --color-text-muted:    #8b96ad;  /* texto secundario / placeholders */
+
+  /* Acentos (botones, enlaces, foco) */
+  --color-accent:        #4f8cff;  /* acento principal */
+  --color-accent-hover:  #6ba0ff;  /* acento al pasar el cursor */
+  --color-accent-text:   #ffffff;  /* texto sobre el acento */
+
+  /* Estados */
+  --color-success:       #3ecf8e;  /* JSON válido, minificar ok */
+  --color-error:         #ff5c6c;  /* errores de validación */
+  --color-warning:       #f5b942;  /* avisos */
+
+  /* Botones secundarios */
+  --color-btn:           #26314a;  /* fondo botón secundario */
+  --color-btn-hover:     #31405e;  /* hover botón secundario */
+  --color-btn-text:      #dbe3f0;  /* texto botón secundario */
+
+  /* Resaltado de sintaxis JSON */
+  --color-json-key:      #7fb4ff;  /* claves */
+  --color-json-string:   #3ecf8e;  /* strings */
+  --color-json-number:   #f5b942;  /* números */
+  --color-json-boolean:  #c792ea;  /* true / false */
+  --color-json-null:     #ff5c6c;  /* null */
+  --color-json-punct:    #8b96ad;  /* llaves, corchetes, comas */
+}
+
+/* ============================================================ */
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+  background: var(--color-bg);
+  color: var(--color-text);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+header {
+  padding: 20px 28px;
+  border-bottom: 1px solid var(--color-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+header h1 { font-size: 1.25rem; font-weight: 600; }
+header h1 span { color: var(--color-accent); }
+header p { color: var(--color-text-muted); font-size: 0.85rem; }
+
+main {
+  flex: 1;
+  padding: 20px 28px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 1400px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.toolbar {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  padding: 12px 14px;
+}
+
+button {
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  border: none;
+  border-radius: 8px;
+  padding: 9px 16px;
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.05s ease;
+}
+button:active { transform: scale(0.97); }
+
+.btn-primary { background: var(--color-accent); color: var(--color-accent-text); }
+.btn-primary:hover { background: var(--color-accent-hover); }
+
+.btn-secondary { background: var(--color-btn); color: var(--color-btn-text); }
+.btn-secondary:hover { background: var(--color-btn-hover); }
+
+.indent-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  color: var(--color-text-muted);
+  font-size: 0.85rem;
+}
+
+select {
+  font: inherit;
+  background: var(--color-surface-2);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  padding: 8px 10px;
+  cursor: pointer;
+}
+select:focus { outline: 2px solid var(--color-accent); }
+
+.panels {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  min-height: 420px;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.panel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--color-border);
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--color-text-muted);
+}
+
+.badge {
+  font-size: 0.72rem;
+  padding: 3px 10px;
+  border-radius: 999px;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.badge.ok { background: rgba(62, 207, 142, 0.15); color: var(--color-success); }
+.badge.err { background: rgba(255, 92, 108, 0.15); color: var(--color-error); }
+.badge.hidden { display: none; }
+
+textarea, .output {
+  flex: 1;
+  width: 100%;
+  background: var(--color-surface-2);
+  color: var(--color-text);
+  border: none;
+  padding: 14px;
+  font-family: "JetBrains Mono", "Fira Code", Consolas, monospace;
+  font-size: 0.85rem;
+  line-height: 1.55;
+  resize: none;
+  white-space: pre;
+  overflow: auto;
+  tab-size: 2;
+}
+textarea:focus { outline: none; }
+textarea::placeholder { color: var(--color-text-muted); }
+
+.output { margin: 0; }
+
+.statusbar {
+  padding: 10px 14px;
+  border-top: 1px solid var(--color-border);
+  font-size: 0.8rem;
+  color: var(--color-text-muted);
+  min-height: 38px;
+  display: flex;
+  align-items: center;
+}
+.statusbar.error { color: var(--color-error); }
+.statusbar.success { color: var(--color-success); }
+
+/* Colores de sintaxis */
+.j-key { color: var(--color-json-key); }
+.j-string { color: var(--color-json-string); }
+.j-number { color: var(--color-json-number); }
+.j-boolean { color: var(--color-json-boolean); }
+.j-null { color: var(--color-json-null); }
+.j-punct { color: var(--color-json-punct); }
+
+@media (max-width: 860px) {
+  .panels { grid-template-columns: 1fr; }
+  .indent-group { margin-left: 0; }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>JSON <span>Formatter</span></h1>
+  <p>Formatea, valida y minifica tu JSON</p>
+</header>
+
+<main>
+  <div class="toolbar">
+    <button class="btn-primary" id="btn-format">✨ Formatear</button>
+    <button class="btn-secondary" id="btn-minify">📦 Minificar</button>
+    <button class="btn-secondary" id="btn-copy">📋 Copiar resultado</button>
+    <button class="btn-secondary" id="btn-clear">🗑️ Limpiar</button>
+    <div class="indent-group">
+      <label for="indent">Sangría:</label>
+      <select id="indent">
+        <option value="2" selected>2 espacios</option>
+        <option value="4">4 espacios</option>
+        <option value="tab">Tabulador</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="panels">
+    <div class="panel">
+      <div class="panel-header">
+        <span>Entrada</span>
+        <span class="badge hidden" id="input-badge"></span>
+      </div>
+      <textarea id="input" spellcheck="false" placeholder='Pega tu JSON aquí…  Ejemplo: {"nombre":"Ana","edad":30}'></textarea>
+      <div class="statusbar" id="status">Esperando entrada…</div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header">
+        <span>Salida</span>
+        <span class="badge hidden" id="output-badge"></span>
+      </div>
+      <pre class="output" id="output"></pre>
+      <div class="statusbar" id="stats">0 caracteres · 0 líneas</div>
+    </div>
+  </div>
+</main>
+
+<script>
+const input  = document.getElementById('input');
+const output = document.getElementById('output');
+const status = document.getElementById('status');
+const stats  = document.getElementById('stats');
+const inputBadge  = document.getElementById('input-badge');
+const outputBadge = document.getElementById('output-badge');
+const indentSelect = document.getElementById('indent');
+
+function getIndent() {
+  return indentSelect.value === 'tab' ? '\t' : parseInt(indentSelect.value, 10);
+}
+
+/* Resaltado de sintaxis sobre el texto JSON */
+function highlight(json) {
+  const esc = json.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return esc.replace(
+    /("(\\u[a-f0-9]{4}|\\[^u]|[^\\"])*")(\s*:)?|\b(true|false)\b|\bnull\b|-?\d+(\.\d+)?([eE][+-]?\d+)?|[{}\[\],:]/g,
+    (match, str, _u, colon, _b, _e, _exp, punct) => {
+      if (str) return colon
+        ? `<span class="j-key">${str}</span><span class="j-punct">${colon}</span>`
+        : `<span class="j-string">${str}</span>`;
+      if (match === 'true' || match === 'false') return `<span class="j-boolean">${match}</span>`;
+      if (match === 'null') return `<span class="j-null">${match}</span>`;
+      if (/^[{}\[\],:]$/.test(match)) return `<span class="j-punct">${match}</span>`;
+      return `<span class="j-number">${match}</span>`;
+    }
+  );
+}
+
+function setBadge(el, ok, text) {
+  el.textContent = text;
+  el.className = 'badge ' + (ok ? 'ok' : 'err');
+}
+
+function updateStats(text) {
+  const lines = text ? text.split('\n').length : 0;
+  stats.textContent = `${text.length} caracteres · ${lines} líneas`;
+}
+
+function process(mode) {
+  const raw = input.value.trim();
+  if (!raw) {
+    status.textContent = 'Pega un JSON para comenzar.';
+    status.className = 'statusbar';
+    return;
+  }
+  try {
+    const parsed = JSON.parse(raw);
+    const result = mode === 'format'
+      ? JSON.stringify(parsed, null, getIndent())
+      : JSON.stringify(parsed);
+    output.innerHTML = highlight(result);
+    status.textContent = '✔ JSON válido';
+    status.className = 'statusbar success';
+    setBadge(inputBadge, true, 'Válido');
+    setBadge(outputBadge, true, mode === 'format' ? 'Formateado' : 'Minificado');
+    updateStats(result);
+  } catch (e) {
+    output.textContent = '';
+    status.textContent = '✘ ' + e.message;
+    status.className = 'statusbar error';
+    setBadge(inputBadge, false, 'Inválido');
+    outputBadge.className = 'badge hidden';
+    updateStats('');
+  }
+}
+
+document.getElementById('btn-format').addEventListener('click', () => process('format'));
+document.getElementById('btn-minify').addEventListener('click', () => process('minify'));
+indentSelect.addEventListener('change', () => { if (output.textContent) process('format'); });
+
+document.getElementById('btn-copy').addEventListener('click', async () => {
+  const text = output.textContent;
+  if (!text) return;
+  await navigator.clipboard.writeText(text);
+  const btn = document.getElementById('btn-copy');
+  const old = btn.textContent;
+  btn.textContent = '✔ ¡Copiado!';
+  setTimeout(() => btn.textContent = old, 1500);
+});
+
+document.getElementById('btn-clear').addEventListener('click', () => {
+  input.value = '';
+  output.textContent = '';
+  status.textContent = 'Esperando entrada…';
+  status.className = 'statusbar';
+  inputBadge.className = 'badge hidden';
+  outputBadge.className = 'badge hidden';
+  updateStats('');
+  input.focus();
+});
+
+/* Atajo: Ctrl/Cmd + Enter formatea, Ctrl/Cmd + Shift + M minifica */
+input.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') process('format');
+  if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'm') { e.preventDefault(); process('minify'); }
+});
+
+/* Ejemplo inicial */
+input.value = JSON.stringify({
+  nombre: 'Ana García',
+  edad: 30,
+  activo: true,
+  hobbies: ['lectura', 'ciclismo', null],
+  direccion: { ciudad: 'CDMX', cp: '06600' }
+}, null, 2);
+process('format');
+</script>
+</body>
+</html>

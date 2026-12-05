@@ -1,0 +1,9 @@
+{
+  "name": "json-formatter",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Herramienta web para formatear y minificar JSON",
+  "scripts": {
+    "dev": "node server.js"
+  }
+}
